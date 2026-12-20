@@ -1,6 +1,6 @@
 # HomeOS API ve MCP başvurusu
 
-Sürüm: HomeOS 0.10.135 (2026-11-18). Canlı REST şeması: `GET https://home.curu.tr/api/openapi.json` (anahtar istemez). MCP'de kesin liste `tools/list`'tir; bu dosyayla çelişirse canlı yanıt doğrudur.
+Sürüm: HomeOS 0.33.1 (2026-12-20). Canlı REST şeması: `GET https://home.curu.tr/api/openapi.json` (anahtar istemez). MCP'de kesin liste `tools/list`'tir; bu dosyayla çelişirse canlı yanıt doğrudur.
 
 ## Kimlik doğrulama
 İki yol vardır, ikisi de aynı delegasyon, hane ve kota kurallarına bağlıdır.
@@ -57,7 +57,7 @@ Durumsuz Streamable HTTP, yalnız JSON yanıt (SSE yok, `GET` 405). Protokol `20
 | `homeos_list_personal_entries` | `since`, `until`, `category`, `currency`, `kind`, `limit`, `offset` (her kayıtta `account` ve `attachment_count`) |
 | `homeos_list_personal_categories` | `include_archived` |
 | `homeos_list_budgets`, `homeos_list_balances`, `homeos_list_subscriptions` | `currency` (`homeos_list_subscriptions` yalnız kişisel abonelikleri döndürür, her satırda `scope: personal`) |
-| `homeos_finance_summary` | `period` (`week`/`month`), `currency`, `month` (`YYYY-AA`; boşsa içinde bulunulan dönem): kişisel kayıtlara ek olarak ödenmiş düzenli ödemeler (kişinin payı) ve abonelik yenilemeleri (eklendiği tarihten sonra) ayrı satırda; ödenmemiş vadeler `expected` altında. Ortak ödemenin açtığı kişisel kayıt iki kez sayılmaz |
+| `homeos_finance_summary` | `period` (`week`/`month`), `currency`, `month` (`YYYY-AA`; boşsa içinde bulunulan dönem), `date` (bu günü içeren dönem; `month` ile birlikte verilmez): kişisel kayıtlara ek olarak ödenmiş düzenli ödemeler (kişinin payı) ve abonelik yenilemeleri (eklendiği tarihten sonra) ayrı satırda; ödenmemiş vadeler `expected` altında. Ortak ödemenin açtığı kişisel kayıt iki kez sayılmaz |
 | `homeos_list_health_daily` | yalnız sağlık izni ve geçerli rıza varsa görünür |
 
 **Ekleme (yalnız yazma izinli bağlantı; hepsi `request_id`* ister):**
@@ -69,13 +69,15 @@ Durumsuz Streamable HTTP, yalnız JSON yanıt (SSE yok, `GET` 405). Protokol `20
 | `homeos_create_maintenance_plan` | `asset_no`*, `title`*, `next_due`*, `repeat_rule` (`days` varsayılan / `monthly_day` her ayın `repeat_day`. günü / `monthly_window` her ayın `repeat_day`–`repeat_window_end` arası), `repeat_days` (yalnız `days`), `repeat_day`, `repeat_window_end`, `description`, `is_active` |
 | `homeos_log_maintenance` | `plan_id`*, `performed_on`*, `cost`, `currency` (`TRY`/`USD`/`EUR`; boşsa varlığın para birimi), `note` |
 | `homeos_add_asset_expense` | `asset_no`*, `occurred_on`*, `kind`* (`repair`/`operation`/`improvement`/`other`), `amount`*, `currency`*, `description`* |
-| `homeos_add_expense`, `homeos_add_income` | `amount`*, `currency`, `category`, `account` (hesap adı ya da id, `homeos_list_balances`'tan; bakiye arayüzdeki gibi güncellenir, taslakta onayda), `occurred_on`, `note`, `recurrence` (`one_time`/`recurring`), `draft`, `items` (ad, adet, birim fiyat, tutar; tutar boşsa adet × birim fiyat), `strict_items` (true: kalem toplamı tutmazsa kayıt açılmaz) |
+| `homeos_add_expense`, `homeos_add_income` | `amount`*, `currency`, `category`, `account` (hesap adı ya da id, `homeos_list_balances`'tan; bakiye arayüzdeki gibi güncellenir, taslakta onayda), `occurred_on`, `note`, `recurrence` (`one_time`/`recurring`), `recurrence_ends_on` (yalnız gelirde), `draft`, `items` (ad, adet, birim fiyat, tutar; tutar boşsa adet × birim fiyat), `strict_items` (true: kalem toplamı tutmazsa kayıt açılmaz) |
+| `homeos_add_expenses` | `entries`* (1–25 gider; gelir ve ortak gider yok). Üstte `request_id` yok: her öğe `homeos_add_expense` alanlarını ve **kendi** `request_id`'sini alır, her öğe bir istek sayılır. Kısmi başarı olabilir: `results[]` içinde `created`/`replayed`/`error`; hatalı öğeyi aynı `request_id` ile yeniden dene |
+| `homeos_create_personal_category` | `name`*, `kind`* (`expense`/`income`), `color` (`slate`/`green`/`blue`/`amber`/`rose`/`violet`). Bütçem kategorisi; aynı türde aynı ad (arşivdeki dahil) reddedilir |
 | `homeos_attach_file` | `entry_id`*, `filename`*, `content_base64`* (JPEG/PNG/WebP/PDF, en çok 8 MB, kayıt başına 5 dosya; yalnız kendi Bütçem kaydına) |
 | `homeos_set_budget` | `period`* (`week`/`month`), `limit_amount`*, `currency`, `category` (boş = toplam sınır) |
 | `homeos_set_balance` | `account`*, `balance`*, `currency`, `floor_amount` |
-| `homeos_add_subscription` | `name`*, `amount`*, `renews_on_day`*, `currency`, `period` (`month`/`year`), `renews_month`, `account`, `reminder_days` |
+| `homeos_add_subscription` | `name`*, `amount`*, `renews_on_day`*, `currency`, `period` (`month`/`year`), `renews_month`, `account`, `category` (gider kategorisi adı), `reminder_days` |
 | `homeos_add_shared_expense` | `amount`*, `currency`, `occurred_on`, `category`, `note`, `split_method` (`equal`/`shares`/`amounts`), `participants` (virgüllü user_id; boş = tüm üyeler), `values`, `items`. Ödeyen bağlantının sahibidir. |
-| `homeos_mark_paid` | `payment_id`*, `paid_on`, `amount` (ortak ödemede eşit bölüşümlü ortak gider açılır) |
+| `homeos_mark_paid` | `payment_id`*, `paid_on`, `periods` (1–12, varsayılan 1; her dönem ayrı kayıt açar, `amount` dönem başınadır), `amount` (ortak ödemede eşit bölüşümlü ortak gider açılır) |
 | `homeos_add_recurring_payment` | `title`*, `amount`*, `next_due`*, `currency`, `category`, `repeat_rule` (`days`/`monthly_day`/`monthly_window`), `repeat_days`, `repeat_day`, `repeat_window_end`, `responsible_user_id` (`homeos_list_members`), `shared`, `ends_on`, `installments_total`, `amount_is_estimate` |
 | `homeos_add_contact` | `name`*, `organization`, `phone`, `email`, `website` (https), `notes`, `asset_no` + `role` (`seller`/`maintainer`; ikisi birlikte) |
 | `homeos_add_insurance` | `asset_no` (verilmezse, `null` ya da `0` ise hane poliçesi: DASK, konut), `insurance_type`* (`dask/traffic/casco/home/mandatory/health/other`), `starts_on`*, `ends_on`*, `premium`*, `coverage`*, `currency`*, `provider`, `policy_number` |
@@ -96,13 +98,30 @@ Durumsuz Streamable HTTP, yalnız JSON yanıt (SSE yok, `GET` 405). Protokol `20
 | `homeos_start_plans_today` | `plan_ids`* (1–50, `homeos_list_maintenance_plans` id), `dry_run` (varsayılan true: değiştirmez). `next_due` tekrar kuralına göre bugünden sonraki ilk vade olur, `due_unverified` kalkar; biri uygun değilse hiçbiri değişmez. Yanıt: `plans` = `{plan_id, title, old_next_due, new_next_due}` |
 | `homeos_update_recurring_payment` | `payment_id`*, `homeos_add_recurring_payment` alanları (pasif ödeme güncellenmez) |
 | `homeos_update_subscription` | `subscription_id`*, `name`, `provider`, `amount`, `currency`, `next_due_on`, `repeat_months` (yalnız ev aboneliği; hane yöneticisi) |
-| `homeos_update_personal_subscription` | `subscription_id`* (`homeos_list_subscriptions`, satırda `scope: personal`), `name`, `amount`, `currency`, `period`, `renews_on_day`, `renews_month`, `account` (hesap adı; boş metin bağı kaldırır, adla hesap yoksa hata), `reminder_days`. Yalnız kendi aboneliğin |
+| `homeos_update_personal_subscription` | `subscription_id`* (`homeos_list_subscriptions`, satırda `scope: personal`), `name`, `amount`, `currency`, `period`, `renews_on_day`, `renews_month`, `account` (hesap adı; boş metin bağı kaldırır, adla hesap yoksa hata), `category`, `reminder_days`, `amount_from` (yeni tutarın geçerli olduğu ilk gün; boşsa bugün, önceki yenilemeler eski tutarla kalır). Yalnız kendi aboneliğin |
+| `homeos_update_personal_entry` | `entry_id`* (`homeos_list_personal_entries`), `amount`, `currency`, `category`, `occurred_on`, `note` (yalnız bunda boş metin geçerli). Kalemler, hesap bağı ve taslak durumu korunur; hesaba bağlı kayıtta bakiye fark kadar değişir, para birimi değişmez |
 | `homeos_update_account` | `account_id`* (`homeos_list_balances`), `name`, `floor_amount` (boş metin = taban yok). Bakiye ve para birimi değişmez; bakiye için `homeos_set_balance` |
 | `homeos_update_location` | `location_id`*, `name`, `parent_id` (0 = kök), `kind` (boş metin türü temizler) |
 | `homeos_update_category` | `category_id`*, `name`, `parent_id` (0 = kök) |
 
 - Yanıt: `{"updated":tür,"<kimlik>":…,"changed":true|false,"changes":{"alan":{"old","new"}}}`. Aynı `request_id` ile tekrar ilk yanıtı döner, ikinci kez uygulanmaz. Her değişiklik denetim kaydına eski ve yeni değerle, "ajan" işaretiyle yazılır.
 - Arşivdeki kayıt güncellenmez ("arşivde; önce homeos_restore").
+
+**Kişisel nakit planı (yalnız bağlantı sahibinin planı; ay biçimi `YYYY-AA`):**
+| Araç | İzin | Argüman |
+|---|---|---|
+| `homeos_get_plan` | okuma | `from`*, `to`* (en çok 24 ay), `item_id`, `include_archived`. Döner: `items` (aylık tutarlar), `monthly_cents`, `rates_basis_points`, `sources` (bağlanabilir abonelik ve düzenli ödemeler). **Tutarlar kuruştur** |
+| `homeos_create_plan_upload_link` | yazma | `currency` (varsayılan `TRY`). XLSX için 15 dakikalık, tek kullanımlık adres. Yanıt: `url`, `header_name`, `token`, `curl`. Belirteç yalnız `header_name` başlığında gider; adrese, günlüğe ya da sohbete yazılmaz. Yükleme yanıtı önizlemedir |
+| `homeos_import_plan` | yazma | `upload_id`*, `replace` (etkin planı değiştirmek için `true` ve güncelleme izni; eşleşmeyen kalemler arşivlenir) |
+| `homeos_add_plan_item` | yazma | `name`*, `kind`* (`income`/`expense`), `currency`*, `rule`* (`fixed`/`rising`/`once`), `start_month`*, `end_month`* (`once` için başlangıçla aynı), `amount`*, `category`, `day_of_month`, `debt` (yalnız gider) |
+| `homeos_update_plan_item` | güncelleme | `item_id`*, `name`, `category`, `day_of_month` (0 = gün yok), `debt`, `paid` (bu ayın ödemesi) |
+| `homeos_set_plan_amount` | güncelleme | `item_id`*, `month`*, `amount`*, `scope`* (`month` = yalnız o ay, `forward` = o aydan itibaren) |
+| `homeos_save_plan_rate` | güncelleme | `month`*, `rate`* (yüzde) |
+| `homeos_link_plan_source` | güncelleme | `source`* (`homeos_get_plan` `sources[].key`), `item_id` (0 = ayrı kalem aç; aynı adlı kalem varsa zorunlu) |
+| `homeos_unlink_plan_source` | güncelleme | `item_id`* |
+| `homeos_delete_plan_rate` | silme | `month`* |
+
+`homeos_get_plan` dışındakiler `request_id`* ister.
 
 **Arşivleme ve silme (yazma + `mcp:delete`; hepsi `request_id`*, `type`*, `id`* ister; `destructiveHint`):**
 | Araç | `type` (★ = yalnız hane sahibi) |
